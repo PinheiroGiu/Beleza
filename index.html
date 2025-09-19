@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Salon Safe Quest — Preparando o Espaço para Escova | Senac (simulação)</title>
+  <style>
+    :root{
+      --bg:#fffaf6;
+      --ink:#222;
+      --brand:#ff7aa2;  /* rosa leve */
+      --brand2:#6a7cff; /* lavanda/azul jovem */
+      --mint:#17c3b2;
+      --card:#ffffff;
+      --line:rgba(0,0,0,.08);
+      --ok:#1bb56f;
+      --warn:#ffb703;
+      --alert:#ff5d5d;
+    }
+    *{box-sizing:border-box}
+    body{margin:0; background:linear-gradient(160deg, var(--bg), #fff); color:var(--ink); font:16px/1.45 system-ui, Segoe UI, Roboto, Arial}
+    header{position:sticky; top:0; z-index:5; background:linear-gradient(90deg,#ffe9f0,#eef0ff); border-bottom:1px solid var(--line); backdrop-filter:blur(6px) saturate(120%)}
+    .wrap{max-width:1120px; margin:0 auto; padding:16px}
+    .title{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+    .logo{width:46px; height:46px; border-radius:14px; display:grid; place-items:center; background:conic-gradient(from 20deg,var(--brand),var(--brand2),var(--mint),var(--brand)); color:#fff; font-weight:800; box-shadow:0 8px 20px rgba(0,0,0,.12)}
+    .title h1{margin:0; font-size:clamp(1.2rem,2.6vw,1.8rem)}
+    main{padding:20px 12px 80px}
+
+    .grid{display:grid; grid-template-columns: 1.25fr .75fr; gap:18px}
+    @media (max-width: 980px){.grid{grid-template-columns:1fr}}
+
+    .card{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 10px 30px rgba(0,0,0,.05)}
+    .card h2{margin:.2rem 0 .6rem}
+
+    .kpis{display:flex; gap:10px; flex-wrap:wrap; margin:10px 0 0}
+    .badge{background:#f7f7fb; border:1px solid var(--line); padding:8px 12px; border-radius:12px; display:flex; align-items:center; gap:8px}
+    .progress{height:12px; background:#eee; border-radius:999px; overflow:hidden; border:1px solid #ddd}
+    .progress .bar{height:100%; width:0%; background:linear-gradient(90deg,var(--brand),var(--mint)); transition:width .3s ease}
+
+    /* Cena do salão */
+    .salon{
+      position:relative; min-height:360px; border:2px dashed rgba(0,0,0,.1); border-radius:16px; overflow:hidden;
+      background:linear-gradient(#fdfdff 55%, #eae8ff 55%); /* parede e piso */
+    }
+    .station{position:absolute; left:50%; transform:translateX(-50%); bottom:0; width:86%; height:58%; background:#d0d2ff; border-radius:16px 16px 0 0; border:1px solid var(--line); box-shadow:0 -4px 0 rgba(0,0,0,.05) inset}
+    .mirror{position:absolute; left:10%; top:8%; width:36%; height:58%; background:linear-gradient(180deg,#dff2ff,#f7fdff); border:2px solid #bcd8ff; border-radius:18px}
+    .chair{position:absolute; right:10%; bottom:8%; width:30%; height:38%; border-radius:16px; background:linear-gradient(180deg,#2c2c34,#474757); box-shadow:0 12px 24px rgba(0,0,0,.18)}
+    .chair::before{content:""; position:absolute; left:50%; transform:translateX(-50%); top:-10px; width:60%; height:14px; background:#1f1f27; border-radius:8px}
+    .chair::after{content:""; position:absolute; left:0; bottom:-10px; width:100%; height:12px; background:#1f1f27; border-radius:0 0 10px 10px}
+
+    .drop-hints{position:absolute; inset:0; pointer-events:none}
+    .hint-spot{position:absolute; border:2px dashed rgba(0,0,0,.18); border-radius:12px; padding:6px 10px; font-size:.85rem; background:rgba(255,255,255,.7)}
+    .spot-station{left:6%; bottom:16%}
+    .spot-chair{right:12%; bottom:28%}
+    .spot-bin{left:6%; bottom:4%}
+
+    /* Itens arrastáveis */
+    .shelf{display:flex; flex-wrap:wrap; gap:10px}
+    .item{user-select:none; cursor:grab; background:#fff; border:2px solid rgba(0,0,0,.08); border-radius:14px; padding:10px 12px; display:flex; align-items:center; gap:8px; box-shadow:0 6px 18px rgba(0,0,0,.06)}
+    .item:active{cursor:grabbing}
+    .ico{width:16px; height:16px; border-radius:4px}
+    .i-sanit{background:linear-gradient(45deg,#b2f7ef,#bde0ff)}
+    .i-epi{background:linear-gradient(45deg,#ffd6a5,#ffadad)}
+    .i-tool{background:linear-gradient(45deg,#d9f99d,#bef264)}
+    .i-clean{background:linear-gradient(45deg,#e9d5ff,#fecdd3)}
+
+    .narration{background:linear-gradient(90deg,#fff1f4,#eef9ff); border:1px solid var(--line); border-radius:14px; padding:14px}
+
+    .actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:12px}
+    button{appearance:none; border:0; padding:10px 14px; border-radius:12px; font-weight:700; cursor:pointer; background:linear-gradient(90deg,var(--brand),var(--brand2)); color:white; box-shadow:0 8px 18px rgba(106,124,255,.25)}
+    button.ghost{background:#f6f6f9; color:#333; border:1px solid rgba(0,0,0,.1)}
+    button.secondary{background:#111; color:#fff}
+    button:disabled{opacity:.55; cursor:not-allowed}
+
+    /* Minigame de calor do secador */
+    .thermo{height:10px; background:#eee; border-radius:999px; position:relative; overflow:hidden; border:1px solid #ddd}
+    .thermo .needle{position:absolute; inset:0 0 0 0; width:22%; background:linear-gradient(90deg,#ffd166,#ff6b6b); transition:left .2s ease}
+    .thermo .safe{position:absolute; top:0; bottom:0; left:36%; width:28%; background:rgba(27,181,111,.18)}
+
+    /* Bandeja checklist */
+    .checklist{display:grid; grid-template-columns: repeat(auto-fill,minmax(220px,1fr)); gap:10px}
+    .todo{background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px}
+    .todo.done{border-color:rgba(27,181,111,.5); box-shadow:0 0 0 2px rgba(27,181,111,.18)}
+
+    dialog{border:0; border-radius:16px; padding:0; box-shadow:0 40px 120px rgba(0,0,0,.35); width:min(760px,96vw)}
+    dialog::backdrop{background:rgba(0,0,0,.4)}
+    .modal{padding:18px}
+    .modal h3{margin-top:0}
+    .footer{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:14px; padding-top:12px; border-top:1px dashed rgba(0,0,0,.12)}
+    .muted{opacity:.75}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap title" role="banner">
+      <div class="logo" aria-hidden="true">💇‍♀️</div>
+      <div>
+        <h1>Salon Safe Quest — Preparando o Espaço para Escova</h1>
+        <div class="subtitle">Segmento: <strong>Beleza — Cabeleireiro</strong> • Foco: <strong>montar estação de trabalho + executar escova</strong> com <strong>biosegurança</strong> (práticas alinhadas aos cursos do Senac).</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card" aria-labelledby="status">
+      <h2 id="status">Seu Progresso</h2>
+      <div class="progress" aria-label="Progresso de preparação" aria-valuemin="0" aria-valuemax="100"><div class="bar" id="bar"></div></div>
+      <div class="kpis" aria-live="polite">
+        <div class="badge">🧾 Etapa: <strong id="phaseLabel">1. Preparar estação</strong></div>
+        <div class="badge">⭐ Pontos: <strong id="score">0</strong></div>
+        <div class="badge">✅ Tarefas concluídas: <strong id="done">0</strong>/10</div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2>🧴 Estação de Trabalho</h2>
+        <div class="salon" id="salon" aria-label="Cena do salão">
+          <div class="station"></div>
+          <div class="mirror"></div>
+          <div class="chair" title="Cadeira do cliente"></div>
+          <div class="drop-hints">
+            <div class="hint-spot spot-station">Bancada</div>
+            <div class="hint-spot spot-chair">Cadeira/Cliente</div>
+            <div class="hint-spot spot-bin">Lixeira adequada</div>
+          </div>
+        </div>
+        <p class="muted" style="margin-top:8px">Arraste os itens corretos para a <strong>bancada</strong>, <strong>cadeira</strong> ou <strong>lixeira</strong> conforme a prática de biosegurança.</p>
+
+        <div class="shelf" id="shelf" aria-label="Itens">
+          <div class="item" draggable="true" data-to="station" data-id="alcool"><span class="ico i-sanit"></span>Álcool 70% / Desinfetante</div>
+          <div class="item" draggable="true" data-to="station" data-id="toalha"><span class="ico i-clean"></span>Toalha limpa (embalada)</div>
+          <div class="item" draggable="true" data-to="chair" data-id="capa"><span class="ico i-clean"></span>Capa descartável/limpa</div>
+          <div class="item" draggable="true" data-to="chair" data-id="higien"><span class="ico i-sanit"></span>Higienização de mãos (álcool/água e sabão)</div>
+          <div class="item" draggable="true" data-to="station" data-id="pente"><span class="ico i-tool"></span>Pentes esterilizados</div>
+          <div class="item" draggable="true" data-to="station" data-id="escova"><span class="ico i-tool"></span>Escova cilíndrica</div>
+          <div class="item" draggable="true" data-to="station" data-id="secador"><span class="ico i-tool"></span>Secador testado</div>
+          <div class="item" draggable="true" data-to="station" data-id="epi"><span class="ico i-epi"></span>EPI: luvas/máscara/avental conforme serviço</div>
+          <div class="item" draggable="true" data-to="bin" data-id="lixo"><span class="ico i-clean"></span>Lixeira com pedal e saco adequado</div>
+          <div class="item" draggable="true" data-to="station" data-id="ester"><span class="ico i-sanit"></span>Estufa/Autoclave (itens já processados)</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📚 Biosegurança & Execução</h2>
+        <div class="narration" id="narr">
+          <p><strong>Princípios do Senac (síntese):</strong> Higienize mãos antes/depois de atender; use <em>EPI conforme risco</em>; superfícies limpas; materiais <em>estéreis ou desinfetados</em>; itens descartáveis são <em>de uso único</em>; lixeiras com pedal; <em>organização</em> e <em>etiqueta respiratória</em>. Triagem do cliente (alergias, sensibilidade térmica) e comunicação clara.</p>
+        </div>
+        <div style="margin-top:10px">
+          <p style="margin:.4rem 0 .2rem"><strong>Minigame do Secador — conforto térmico</strong> (mantenha na faixa segura por 5s):</p>
+          <div class="thermo" id="thermo" aria-label="Controle de calor">
+            <div class="safe"></div>
+            <div class="needle" id="needle"></div>
+          </div>
+          <div class="actions">
+            <button id="btnHeat" disabled>Testar secador</button>
+            <button id="btnBrush" disabled>Escovar (mecha a mecha)</button>
+            <button id="btnReset" class="ghost">Reiniciar</button>
+          </div>
+        </div>
+        <h3 style="margin-top:16px">Checklist pedagógico</h3>
+        <div class="checklist" id="list"></div>
+        <div class="actions" style="margin-top:12px">
+          <button id="btnFinish" disabled>Finalizar & Certificado</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="result">
+    <div class="modal">
+      <h3>🎉 Estação pronta e serviço concluído</h3>
+      <p><strong id="summary"></strong></p>
+      <p class="muted">Fluxo recomendado: triagem → higienização → paramentação → organização da bancada → execução técnica com conforto térmico → descarte e limpeza terminal → registro em ficha.</p>
+      <div class="footer">
+        <button id="again" class="ghost">Jogar de novo</button>
+        <button onclick="document.getElementById('result').close()">Fechar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    const $ = sel => document.querySelector(sel);
+    const state = {
+      phase: 1, // 1 preparar estação, 2 minigame calor, 3 escovar
+      score: 0,
+      done: 0,
+      placed: new Set(),
+      cook: {pos:0, dir:1, inSpot:0, active:false}
+    };
+
+    const req = {
+      station: ['alcool','toalha','pente','escova','secador','epi','ester'],
+      chair: ['capa','higien'],
+      bin: ['lixo']
+    };
+
+    const checklist = [
+      'Triagem do cliente (alergias, sensibilidade térmica, couro cabeludo íntegro).',
+      'Higienização de mãos antes de iniciar e após finalizar.',
+      'Uso de EPI conforme avaliação de risco do procedimento.',
+      'Desinfecção da bancada e do espelho de atendimento (álcool 70% ou equivalente).',
+      'Materiais metálicos esterilizados; demais itens desinfetados e acondicionados.',
+      'Capa e toalha limpas (preferir descartáveis quando indicado).',
+      'Lixeira com pedal e saco adequado, descarte imediato de resíduos.',
+      'Organização do fio elétrico do secador para evitar riscos de queda.',
+      'Verificação do conforto térmico e distância do bico do secador ao couro cabeludo.',
+      'Limpeza terminal da estação e registro do atendimento.'
+    ];
+
+    const bar = $('#bar');
+    const scoreEl = $('#score');
+    const doneEl = $('#done');
+    const phaseEl = $('#phaseLabel');
+    const list = $('#list');
+    const narr = $('#narr');
+
+    function updateHUD(){
+      const pct = Math.min(100, Math.round((state.done/10)*100));
+      bar.style.width = pct+'%';
+      scoreEl.textContent = state.score;
+      doneEl.textContent = state.done;
+      phaseEl.textContent = ['1. Preparar estação','2. Testar secador','3. Escovar'][state.phase-1];
+    }
+
+    function narrate(t){ narr.innerHTML = `<p>${t}</p>`; }
+
+    // build checklist
+    checklist.forEach((t,i)=>{
+      const div = document.createElement('div');
+      div.className = 'todo';
+      div.dataset.idx = i;
+      div.innerHTML = `<label><input type="checkbox"/> ${t}</label>`;
+      list.appendChild(div);
+    });
+
+    list.addEventListener('change', (e)=>{
+      const box = e.target.closest('input[type="checkbox"]');
+      if(!box) return;
+      const card = e.target.closest('.todo');
+      if(box.checked){
+        card.classList.add('done');
+      }else{
+        card.classList.remove('done');
+      }
+      const count = [...list.querySelectorAll('input:checked')].length;
+      state.done = Math.min(10, Math.max(state.done, count));
+      state.score = 5*count + state.placed.size; // simples
+      updateHUD();
+      if(count>=7 && state.phase===1 && isSetupComplete()) enableMinigame();
+    });
+
+    // drag & drop
+    const salon = $('#salon');
+    const shelf = $('#shelf');
+
+    shelf.addEventListener('dragstart', e=>{
+      if(e.target.classList.contains('item')){
+        e.dataTransfer.setData('text/plain', JSON.stringify({id:e.target.dataset.id, to:e.target.dataset.to}));
+      }
+    });
+
+    salon.addEventListener('dragover', e=> e.preventDefault());
+    salon.addEventListener('drop', e=>{
+      e.preventDefault();
+      let data; try{ data = JSON.parse(e.dataTransfer.getData('text/plain')); }catch(err){ return; }
+      const rect = salon.getBoundingClientRect();
+      const x = (e.clientX - rect.left)/rect.width;
+      const y = (e.clientY - rect.top)/rect.height;
+      const area = whichArea(x,y);
+      if(!area) { flash('Área inválida. Observe as etiquetas.'); return; }
+      if(data.to!==area){ flash('Esse item pertence a outra área.'); return; }
+      placeToken(area, data.id, x, y);
+    });
+
+    function whichArea(x,y){
+      // mapear: estação (bancada): metade inferior central; cadeira: direita média; lixeira: canto inferior esquerdo
+      if(x>0.05 && x<0.55 && y>0.55) return 'station';
+      if(x>0.62 && x<0.92 && y>0.40 && y<0.92) return 'chair';
+      if(x>0.02 && x<0.20 && y>0.86) return 'bin';
+      return null;
+    }
+
+    function placeToken(area, id, x, y){
+      // registrar
+      state.placed.add(id);
+      state.score += 3;
+      // desenhar marcador
+      const mark = document.createElement('div');
+      mark.style.position='absolute';
+      mark.style.left = (x*100)+'%';
+      mark.style.top = (y*100)+'%';
+      mark.style.transform='translate(-50%,-50%)';
+      mark.style.padding='6px 8px';
+      mark.style.background='#fff';
+      mark.style.border='1px solid rgba(0,0,0,.12)';
+      mark.style.borderRadius='10px';
+      mark.style.boxShadow='0 6px 18px rgba(0,0,0,.06)';
+      mark.textContent = labelOf(id);
+      $('#salon').appendChild(mark);
+
+      updateHUD();
+      if(isSetupComplete()) enableMinigame();
+      hintFor(id, area);
+    }
+
+    function labelOf(id){
+      const map = {alcool:'Álcool 70%', toalha:'Toalha', capa:'Capa', higien:'Higien. mãos', pente:'Pentes', escova:'Escova', secador:'Secador', epi:'EPI', lixo:'Lixeira', ester:'Esterilização'};
+      return map[id]||id;
+    }
+
+    function isSetupComplete(){
+      return req.station.every(i=>state.placed.has(i)) && req.chair.every(i=>state.placed.has(i)) && req.bin.every(i=>state.placed.has(i));
+    }
+
+    function enableMinigame(){
+      if(state.phase>=2) return;
+      state.phase=2; updateHUD();
+      narrate('Estação pronta! Agora, teste o secador: conforto térmico importa. Mantenha a agulha na faixa verde por 5s antes de começar a escovar.');
+      $('#btnHeat').disabled=false;
+    }
+
+    function flash(msg){
+      narr.insertAdjacentHTML('beforeend', `<p style="color:var(--alert)"><strong>${msg}</strong></p>`);
+    }
+
+    function hintFor(id, area){
+      const tips = {
+        alcool:'Desinfete a bancada/espelho antes e depois do atendimento.',
+        toalha:'Armazene toalhas limpas separadas das usadas. Troque a cada cliente.',
+        capa:'Use capa limpa/descartável para cada cliente.',
+        higien:'Higienize as mãos antes de tocar no cliente e após o serviço.',
+        pente:'Itens metálicos devem estar esterilizados e acondicionados.',
+        escova:'Escova limpa; higienize o cabo entre atendimentos.',
+        secador:'Verifique cabo, filtro e ruído. Segurança elétrica em dia.',
+        epi:'Máscara/luvas/avental conforme avaliação do procedimento.',
+        lixo:'Lixeira com pedal. Descarte imediato de resíduos.',
+        ester:'Siga instruções do fabricante (autoclave/estufa). Registre o ciclo quando aplicável.'
+      };
+      narr.insertAdjacentHTML('beforeend', `<p><em>Dica:</em> ${tips[id]||''}</p>`);
+    }
+
+    // Minigame calor
+    const needle = $('#needle');
+    const thermo = $('#thermo');
+    let heatTimer = null;
+
+    function startHeat(){
+      if(state.cook.active) return;
+      state.cook.active = true;
+      $('#btnHeat').disabled = true;
+      state.cook.inSpot = 0;
+      const loop = ()=>{
+        if(!state.cook.active) return;
+        state.cook.pos += 0.018 * state.cook.dir; // velocidade
+        if(state.cook.pos >= 0.78) state.cook.dir = -1;
+        if(state.cook.pos <= 0.02) state.cook.dir = 1;
+        needle.style.left = (state.cook.pos*100)+'%';
+        if(state.cook.pos>=0.36 && state.cook.pos<=0.64){ state.cook.inSpot += 0.016; }
+        requestAnimationFrame(loop);
+      };
+      loop();
+      heatTimer = setInterval(()=>{
+        narrate(`Ajustando calor... ${state.cook.inSpot.toFixed(1)}s/5s na faixa segura.`);
+        if(state.cook.inSpot>=5){
+          clearInterval(heatTimer);
+          state.cook.active=false;
+          state.phase=3; updateHUD();
+          state.score += 25;
+          $('#btnBrush').disabled=false;
+          narrate('Perfeito! Conforto térmico validado. Prossiga com a escova (mecha a mecha).');
+        }
+      },1000);
+    }
+
+    $('#btnHeat').addEventListener('click', startHeat);
+
+    // Escovar (simulação simples)
+    $('#btnBrush').addEventListener('click', ()=>{
+      state.score += 20; updateHUD();
+      narrate('Execução: direcione o fluxo de ar no sentido da cutícula, mantenha distância segura do couro cabeludo e separe mechas finas para melhor acabamento.');
+      $('#btnFinish').disabled=false;
+    });
+
+    // Reset
+    function reset(){
+      state.phase=1; state.score=0; state.done=0; state.placed.clear();
+      $('#salon').querySelectorAll('[style*="position: absolute"]').forEach(n=>n.remove());
+      [...list.querySelectorAll('input')].forEach(i=>{i.checked=false; i.closest('.todo').classList.remove('done');});
+      $('#btnHeat').disabled=true; $('#btnBrush').disabled=true; $('#btnFinish').disabled=true;
+      state.cook={pos:0,dir:1,inSpot:0,active:false};
+      updateHUD();
+      narrate('<strong>Princípios do Senac (síntese):</strong> Higienize mãos antes/depois de atender; use <em>EPI conforme risco</em>; superfícies limpas; materiais <em>estéreis ou desinfetados</em>; itens descartáveis são <em>de uso único</em>; lixeiras com pedal; <em>organização</em> e <em>etiqueta respiratória</em>. Triagem do cliente (alergias, sensibilidade térmica) e comunicação clara.');
+    }
+    $('#btnReset').addEventListener('click', reset);
+
+    // Finalizar
+    $('#btnFinish').addEventListener('click', ()=>{
+      const checked = [...list.querySelectorAll('input:checked')].length;
+      const txt = `Pontuação: ${state.score}. Checklist: ${checked}/10 itens marcados.`;
+      $('#summary').textContent = txt;
+      $('#result').showModal();
+    });
+    $('#again').addEventListener('click', ()=>{ $('#result').close(); reset(); });
+
+    // init
+    updateHUD();
+  </script>
+</body>
+</html>
